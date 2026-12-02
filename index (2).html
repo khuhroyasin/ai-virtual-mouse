@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Virtual Mouse – Control a cursor with your hand</title>
+<meta name="description" content="Control a cursor with hand gestures using your webcam. Real-time hand tracking in the browser with MediaPipe.">
+<style>
+:root{--bg:#0f1115;--card:#181b22;--text:#e8eaf0;--muted:#9aa3b2;--accent:#6ee7b7;--line:#2a2f3a}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+.wrap{max-width:960px;margin:0 auto;padding:40px 20px}
+h1{font-size:clamp(2.1rem,6vw,3.4rem);margin:0 0 10px;letter-spacing:-.02em}
+h1 span{color:var(--accent)}
+.lead{font-size:1.15rem;color:var(--muted);max-width:660px;margin:0 0 24px}
+button,.btn{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:12px 22px;font-weight:600;color:var(--text);background:var(--card);border:1px solid var(--line)}
+.primary{background:var(--accent);color:#102018;font-size:1.05rem;border:0}
+.primary:disabled{opacity:.6;cursor:wait}
+a.btn{text-decoration:none;display:inline-block}
+#msg{margin:14px 0 0;color:var(--muted);min-height:1.5em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:34px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card .ic{font-size:1.8rem}.card h3{margin:6px 0 4px;font-size:1.05rem}.card p{margin:0;color:var(--muted);font-size:.95rem}
+.note{color:var(--muted);font-size:.95rem}.note li{margin-bottom:6px}
+footer{margin-top:40px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem;display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between}
+[hidden]{display:none!important}
+/* app */
+.top{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top b{margin-right:auto}.top button{padding:8px 14px}
+.pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;padding:16px 16px 280px}
+.target{transition:outline-color .1s}
+.target.hov{outline:3px solid var(--accent);outline-offset:2px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px 16px;text-align:center;font-weight:600;user-select:none}
+.box.alt{background:#1d9a6a;color:#fff}
+.btnbig{padding:28px 16px;font-size:1.1rem;border-radius:14px}
+.btnbig.on{background:var(--accent);color:#102018}
+.slides{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center}
+#sl{font-size:clamp(1.3rem,3vw,2rem);font-weight:700;padding:40px 10px;min-height:130px}
+#ctx{position:fixed;z-index:80;background:#222831;border:1px solid var(--line);border-radius:10px;padding:6px;min-width:150px}
+#ctx button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px}
+#ctx button.hov{background:#2f3a46}
+#pvbox{position:fixed;right:12px;bottom:12px;width:min(300px,45vw);background:#000;border:1px solid var(--line);border-radius:12px;overflow:hidden;z-index:50}
+#pv{width:100%;display:block}
+#info{font:11px ui-monospace,monospace;padding:5px 8px;color:var(--muted)}
+#cursor{position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid var(--accent);background:rgba(110,231,183,.25);pointer-events:none;z-index:100;transition:width .08s,height .08s,margin .08s}
+#cursor.down{width:16px;height:16px;margin:-8px 0 0 -8px;background:var(--accent)}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--accent);color:#102018;font-weight:700;padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .15s;z-index:120;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<main class="wrap" id="landing">
+  <h1>AI <span>Virtual Mouse</span></h1>
+  <p class="lead">Control a cursor with your hand. Move, click, double-click, right-click and change slides with gestures, using only a webcam.</p>
+  <button class="primary" id="start">Try it now</button>
+  <a class="btn" href="https://github.com/khuhroyasin/ai-virtual-mouse" target="_blank" rel="noopener">View on GitHub</a>
+  <p id="msg"></p>
+  <div class="grid">
+    <div class="card"><div class="ic">☝️</div><h3>Index finger</h3><p>Move the cursor.</p></div>
+    <div class="card"><div class="ic">✌️</div><h3>Index + middle together</h3><p>Left click. Do it twice quickly for a double click.</p></div>
+    <div class="card"><div class="ic">🤏</div><h3>Thumb + index pinch</h3><p>Right click.</p></div>
+    <div class="card"><div class="ic">🖐️</div><h3>Open palm + thumb</h3><p>Thumb close to index base: next slide. Thumb away: previous slide.</p></div>
+  </div>
+  <ul class="note">
+    <li><b>Please note:</b> a browser cannot move your computer’s real mouse, so this web demo controls a virtual cursor inside the page. The Python desktop version in the GitHub repository controls the real mouse.</li>
+    <li><b>Privacy:</b> camera video is processed only in your browser and is never uploaded.</li>
+    <li><b>Best on:</b> desktop Chrome or Edge, with good lighting.</li>
+  </ul>
+  <footer><span>Built by Muhammad Yaseen Ali</span><a style="color:var(--accent)" href="https://github.com/khuhroyasin/ai-virtual-mouse" target="_blank" rel="noopener">Source code</a></footer>
+</main>
+
+<section id="app" hidden>
+  <div class="top"><b>AI Virtual Mouse · playground</b><button id="pause">Pause (P)</button><button id="stop">Stop camera</button></div>
+  <div class="pg">
+    <button class="target btnbig" id="b1">Click me · <span id="cnt">0</span></button>
+    <button class="target btnbig" id="tg">Toggle: OFF</button>
+    <div class="target box" id="dbl">Double-click me</div>
+    <div class="target box" id="rc">Right-click me (pinch)</div>
+    <div class="slides">
+      <div id="sl"></div>
+      <button class="target" id="prev">◀ Previous</button> <span id="sn" style="margin:0 12px"></span> <button class="target" id="next">Next ▶</button>
+    </div>
+  </div>
+  <div id="ctx" hidden><button class="target">Copy</button><button class="target">Rename</button><button class="target">Delete</button></div>
+  <div id="pvbox"><canvas id="pv"></canvas><div id="info"></div></div>
+  <div id="cursor"></div><div id="toast"></div>
+</section>
+<video id="cam" playsinline muted style="position:absolute;width:1px;height:1px;opacity:0"></video>
+
+<script type="module">
+import {HandLandmarker, FilesetResolver} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+const $ = id => document.getElementById(id);
+const FR = .15, SMOOTH = 5, LEFT_T = .30, RIGHT_T = .28, FREEZE_T = .45, NEAR = .30, FAR = .70, CD = .7;
+const video = $("cam"), pv = $("pv"), pc = pv.getContext("2d"), cur = $("cursor"), ctx = $("ctx");
+const SLIDES = ["Slide 1 · Welcome 👋", "Slide 2 · Move with your index finger", "Slide 3 · Pinch thumb + index to right-click", "Slide 4 · Open palm, then move your thumb"];
+let landmarker, stream, running = false, lastT = -1, paused = false;
+let prev = null, cx = innerWidth/2, cy = innerHeight/2, leftL = false, rightL = false, armed = false;
+let lastSlide = 0, lastClick = {t:0, el:null}, hovEl = null, slide = 0, count = 0, tt;
+const d = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+
+function toast(m){ const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 900); }
+const targetAt = (x,y) => { const e = document.elementFromPoint(x,y); return e && e.closest(".target"); };
+const fire = (type, el, x, y) => el.dispatchEvent(new MouseEvent(type, {bubbles:true, cancelable:true, clientX:x, clientY:y, view:window}));
+function go(n){ slide = Math.max(0, Math.min(SLIDES.length-1, n)); $("sl").textContent = SLIDES[slide]; $("sn").textContent = `${slide+1} / ${SLIDES.length}`; }
+
+function leftClick(x,y){
+  const base = targetAt(x,y) || document.elementFromPoint(x,y); if(!base) return;
+  const t = performance.now();
+  base.click();
+  if(lastClick.el === base && t - lastClick.t < 450){ fire("dblclick", base, x, y); lastClick = {t:0, el:null}; }
+  else lastClick = {t, el:base};
+}
+function rightClick(x,y){ const base = document.elementFromPoint(x,y); if(base) fire("contextmenu", base, x, y); }
+
+// demo targets
+$("b1").onclick = () => { $("cnt").textContent = ++count; };
+$("tg").onclick = e => { const on = e.currentTarget.classList.toggle("on"); e.currentTarget.textContent = "Toggle: " + (on ? "ON" : "OFF"); };
+$("dbl").addEventListener("dblclick", e => { e.currentTarget.classList.toggle("alt"); toast("Double click!"); });
+$("rc").addEventListener("contextmenu", e => { e.preventDefault(); ctx.style.left = Math.min(e.clientX, innerWidth-170) + "px"; ctx.style.top = Math.min(e.clientY, innerHeight-140) + "px"; ctx.hidden = false; });
+ctx.querySelectorAll("button").forEach(b => b.onclick = () => { toast("You chose: " + b.textContent); ctx.hidden = true; });
+document.addEventListener("click", e => { if(!ctx.contains(e.target)) ctx.hidden = true; });
+$("prev").onclick = () => go(slide-1); $("next").onclick = () => go(slide+1);
+$("pause").onclick = () => { paused = !paused; $("pause").textContent = paused ? "Resume (P)" : "Pause (P)"; };
+document.addEventListener("keydown", e => { if(running && e.key.toLowerCase() === "p") $("pause").click(); });
+go(0);
+
+function frame(){
+  const vw = video.videoWidth, vh = video.videoHeight, now = performance.now()/1000;
+  if(pv.width !== vw){ pv.width = vw; pv.height = vh; }
+  pc.save(); pc.translate(vw,0); pc.scale(-1,1); pc.drawImage(video,0,0,vw,vh); pc.restore();
+  pc.strokeStyle = "#ff3be6"; pc.lineWidth = 2; pc.strokeRect(vw*FR, vh*FR, vw*(1-2*FR), vh*(1-2*FR));
+  const res = landmarker.detectForVideo(video, performance.now());
+  const lm = res.landmarks && res.landmarks[0];
+  let mode = paused ? "PAUSED" : "NO HAND", info = "";
+
+  if(lm){
+    pc.strokeStyle = "rgba(255,255,255,.7)"; pc.lineWidth = 2;
+    HandLandmarker.HAND_CONNECTIONS.forEach(({start,end}) => { pc.beginPath(); pc.moveTo((1-lm[start].x)*vw, lm[start].y*vh); pc.lineTo((1-lm[end].x)*vw, lm[end].y*vh); pc.stroke(); });
+    if(!paused){
+      const P = i => [(1-lm[i].x)*vw, lm[i].y*vh];
+      const up = [8,12,16,20].map((t,k) => lm[t].y < lm[[6,10,14,18][k]].y);
+      const size = Math.max(1, d(P(0), P(9)));
+      const rIM = d(P(8),P(12))/size, rTI = d(P(4),P(8))/size, rTB = d(P(4),P(5))/size;
+      info = `idx-mid ${rIM.toFixed(2)} | thumb-idx ${rTI.toFixed(2)} | thumb-base ${rTB.toFixed(2)}`;
+      const open = up.every(Boolean);
+
+      if(open){ // slides: thumb tip <-> index base
+        if(rTB >= NEAR && rTB <= FAR) armed = true;
+        else if(armed && now - lastSlide > CD){
+          if(rTB < NEAR){ go(slide+1); toast("NEXT SLIDE >>"); } else { go(slide-1); toast("<< PREVIOUS SLIDE"); }
+          lastSlide = now; armed = false;
+        }
+      } else armed = false;
+
+      const [i,m,r,p] = up;
+      if(i && !m && !r && !p){
+        leftL = false; mode = "MOVE";
+        if(rTI < RIGHT_T){ mode = "RIGHT CLICK"; if(!rightL){ rightClick(cx,cy); rightL = true; } }
+        else {
+          if(rTI > RIGHT_T*1.3) rightL = false;
+          if(rTI > FREEZE_T){
+            const nx = Math.min(1, Math.max(0, ((1-lm[8].x)-FR)/(1-2*FR))), ny = Math.min(1, Math.max(0, (lm[8].y-FR)/(1-2*FR)));
+            prev = prev || [cx,cy];
+            prev = [prev[0] + (nx*(innerWidth-1) - prev[0])/SMOOTH, prev[1] + (ny*(innerHeight-1) - prev[1])/SMOOTH];
+            cx = prev[0]; cy = prev[1];
+          } else mode = "HOLD";
+        }
+      } else if(i && m && !r && !p){
+        rightL = false; prev = null;
+        if(rIM < LEFT_T){ mode = "LEFT CLICK"; if(!leftL){ leftClick(cx,cy); leftL = true; } }
+        else { mode = "READY"; if(rIM > LEFT_T*1.3) leftL = false; }
+      } else { mode = open ? "SLIDE CONTROL" : "REST"; prev = null; leftL = rightL = false; }
+    }
+  } else { prev = null; leftL = rightL = armed = false; }
+
+  cur.style.transform = `translate(${cx}px,${cy}px)`;
+  cur.classList.toggle("down", mode === "LEFT CLICK" || mode === "RIGHT CLICK");
+  const h = targetAt(cx,cy);
+  if(h !== hovEl){ hovEl && hovEl.classList.remove("hov"); h && h.classList.add("hov"); hovEl = h; }
+  $("info").textContent = `${mode}  ${info}`;
+}
+function loop(){
+  if(!running) return;
+  if(video.readyState >= 2 && video.currentTime !== lastT){ lastT = video.currentTime; frame(); }
+  requestAnimationFrame(loop);
+}
+
+const msg = t => $("msg").textContent = t;
+$("start").onclick = async () => {
+  $("start").disabled = true; msg("Starting camera…");
+  try{ stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280}, height:{ideal:720}, facingMode:"user"}, audio:false}); }
+  catch(e){ msg("Camera access was blocked. Please allow it in your browser and try again."); $("start").disabled = false; return; }
+  video.srcObject = stream; await video.play();
+  try{
+    if(!landmarker){
+      msg("Loading hand tracking model…");
+      const fs = await FilesetResolver.forVisionTasks(WASM);
+      const o = dl => ({baseOptions:{modelAssetPath:MODEL, delegate:dl}, runningMode:"VIDEO", numHands:1, minHandDetectionConfidence:.75, minHandPresenceConfidence:.75, minTrackingConfidence:.75});
+      try{ landmarker = await HandLandmarker.createFromOptions(fs, o("GPU")); } catch(e){ landmarker = await HandLandmarker.createFromOptions(fs, o("CPU")); }
+    }
+  }catch(e){ msg("Could not load the hand tracking model. Check your internet connection and try again."); $("start").disabled = false; return; }
+  $("landing").hidden = true; $("app").hidden = false; $("start").disabled = false; msg("");
+  running = true; loop();
+};
+$("stop").onclick = () => { running = false; stream && stream.getTracks().forEach(t => t.stop()); $("app").hidden = true; $("landing").hidden = false; };
+</script>
+</body>
+</html>
